@@ -29,7 +29,7 @@ class FakeResponse:
                 "temperature_2m": temperature,
                 "relative_humidity_2m": [60 + index % 10 for index in range(len(timestamps))],
                 "dew_point_2m": [value - 4 for value in temperature],
-                "precipitation": [0.0] * len(timestamps),
+                "precipitation": [0.1] * len(timestamps),
                 "rain": [0.0] * len(timestamps),
                 "pressure_msl": [1012.0] * len(timestamps),
                 "cloud_cover": [30] * len(timestamps),
@@ -38,6 +38,7 @@ class FakeResponse:
                 "wind_gusts_10m": [14.0] * len(timestamps),
                 "shortwave_radiation": [0.0] * len(timestamps),
                 "sunshine_duration": [0.0] * len(timestamps),
+                "weather_code": [3] * len(timestamps),
             },
         }
 
@@ -114,6 +115,6 @@ def test_generate_weather_with_metadata_includes_timestamps_and_conditions(monke
     condition_features = metadata["weather_condition_features"]
     assert list(condition_features) == WEATHER_CONDITION_FEATURE_COLS
     assert condition_features["temperature_2m_lag1"] == 22.5
-    assert condition_features["rain_last_24h"] == 0.0
+    assert math.isclose(condition_features["rain_last_24h"], 2.4)
     assert math.isclose(condition_features["wind_sin"], 0.0, abs_tol=1e-12)
     assert math.isclose(condition_features["wind_cos"], -1.0, abs_tol=1e-12)

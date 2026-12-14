@@ -102,6 +102,7 @@ async def _build_weather_frame(latitude=28.6139, longitude=77.2090):
             "wind_gusts_10m",
             "shortwave_radiation",
             "sunshine_duration",
+            "weather_code",
         ],
         "past_days": 3,
         "forecast_days": 1,
@@ -187,7 +188,7 @@ async def _build_weather_frame(latitude=28.6139, longitude=77.2090):
     df["pressure_change_3h"] = (
         df["pressure_msl"] - df["pressure_msl_lag3"]
     )
-    df["rain_last_24h"] = df["rain"].rolling(24).sum()
+    df["rain_last_24h"] = df["precipitation"].rolling(24).sum()
     df["hour_sin"] = np.sin(2 * np.pi * df["datetime"].dt.hour / 24)
     df["hour_cos"] = np.cos(2 * np.pi * df["datetime"].dt.hour / 24)
     df["month_sin"] = np.sin(2 * np.pi * df["datetime"].dt.month / 12)
