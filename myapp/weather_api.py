@@ -25,6 +25,65 @@ FEATURE_COLS = [
     "longitude"
 ]
 
+WEATHER_CONDITION_FEATURE_COLS = [
+    "temperature_2m",
+    "relative_humidity_2m",
+    "dew_point_2m",
+    "precipitation",
+    "rain",
+    "pressure_msl",
+    "cloud_cover",
+    "wind_speed_10m",
+    "wind_direction_10m",
+    "wind_gusts_10m",
+    "shortwave_radiation",
+    "sunshine_duration",
+    "latitude",
+    "longitude",
+    "temperature_2m_lag1",
+    "temperature_2m_lag2",
+    "temperature_2m_lag3",
+    "temperature_2m_lag6",
+    "temperature_2m_lag24",
+    "relative_humidity_2m_lag1",
+    "relative_humidity_2m_lag2",
+    "relative_humidity_2m_lag3",
+    "relative_humidity_2m_lag6",
+    "relative_humidity_2m_lag24",
+    "pressure_msl_lag1",
+    "pressure_msl_lag2",
+    "pressure_msl_lag3",
+    "pressure_msl_lag6",
+    "pressure_msl_lag24",
+    "cloud_cover_lag1",
+    "cloud_cover_lag2",
+    "cloud_cover_lag3",
+    "cloud_cover_lag6",
+    "cloud_cover_lag24",
+    "precipitation_lag1",
+    "precipitation_lag2",
+    "precipitation_lag3",
+    "precipitation_lag6",
+    "precipitation_lag24",
+    "pressure_change_3h",
+    "rain_last_24h",
+    "hour_sin",
+    "hour_cos",
+    "month_sin",
+    "month_cos",
+    "wind_sin",
+    "wind_cos",
+]
+
+WEATHER_CONDITION_LAG_SOURCES = (
+    "temperature_2m",
+    "relative_humidity_2m",
+    "pressure_msl",
+    "cloud_cover",
+    "precipitation",
+)
+WEATHER_CONDITION_LAG_HOURS = (1, 2, 3, 6, 24)
+
 
 async def _build_weather_frame(latitude=28.6139, longitude=77.2090):
     params = {
@@ -35,9 +94,14 @@ async def _build_weather_frame(latitude=28.6139, longitude=77.2090):
             "relative_humidity_2m",
             "dew_point_2m",
             "precipitation",
+            "rain",
             "pressure_msl",
             "cloud_cover",
-            "wind_speed_10m"
+            "wind_speed_10m",
+            "wind_direction_10m",
+            "wind_gusts_10m",
+            "shortwave_radiation",
+            "sunshine_duration",
         ],
         "past_days": 3,
         "forecast_days": 1,
@@ -116,20 +180,37 @@ async def _build_weather_frame(latitude=28.6139, longitude=77.2090):
     df["latitude"] = latitude
     df["longitude"] = longitude
 
-    # Remove incomplete feature rows
-    df = df.dropna(subset=FEATURE_COLS).copy()
+    for source in WEATHER_CONDITION_LAG_SOURCES:
+        for lag in WEATHER_CONDITION_LAG_HOURS:
+            df[f"{source}_lag{lag}"] = df[source].shift(lag)
 
-    # Get latest 24 input observations
-    latest = df.tail(24)
+    df["pressure_change_3h"] = (
+        df["pressure_msl"] - df["pressure_msl_lag3"]
+    )
+    df["rain_last_24h"] = df["rain"].rolling(24).sum()
+    df["hour_sin"] = np.sin(2 * np.pi * df["datetime"].dt.hour / 24)
+    df["hour_cos"] = np.cos(2 * np.pi * df["datetime"].dt.hour / 24)
+    df["month_sin"] = np.sin(2 * np.pi * df["datetime"].dt.month / 12)
+    df["month_cos"] = np.cos(2 * np.pi * df["datetime"].dt.month / 12)
+    wind_direction_radians = np.deg2rad(df["wind_direction_10m"])
+    df["wind_sin"] = np.sin(wind_direction_radians)
+    df["wind_cos"] = np.cos(wind_direction_radians)
 
-    if len(latest) != 24:
-        raise ValueError("Could not create 24-hour input sequence.")
+    # Keep only rows complete for both model input schemas.
+    df = df.dropna(
+        subset=FEATURE_COLS + WEATHER_CONDITION_FEATURE_COLS
+    ).copy()
 
-    # Verify hourly continuity
-    time_diffs = latest["datetime_utc"].diff().dropna()
+    # The classifier's 24-hour lag requires one additional observation.
+    condition_history = df.tail(25)
+    if len(condition_history) != 25:
+        raise ValueError("Could not create enough hourly history for model input.")
 
+    time_diffs = condition_history["datetime_utc"].diff().dropna()
     if not (time_diffs == pd.Timedelta(hours=1)).all():
         raise ValueError("Weather data contains missing hourly timestamps.")
+
+    latest = condition_history.tail(24)
 
     return latest, timezone, utc_offset_seconds
 
@@ -161,6 +242,10 @@ async def generate_weather_with_metadata(latitude=28.6139, longitude=77.2090):
 
     latest_row = latest.iloc[-1]
     origin_dt = latest_row["datetime"]
+    weather_condition_features = {
+        column: float(latest_row[column])
+        for column in WEATHER_CONDITION_FEATURE_COLS
+    }
 
     metadata = {
         "latitude": float(latitude),
@@ -182,6 +267,7 @@ async def generate_weather_with_metadata(latitude=28.6139, longitude=77.2090):
             "cloud_cover": round(float(latest_row["cloud_cover"]), 1),
             "wind_speed_10m": round(float(latest_row["wind_speed_10m"]), 1),
         },
+        "weather_condition_features": weather_condition_features,
     }
 
     return sequence, input_temperatures, metadata

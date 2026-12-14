@@ -1,7 +1,9 @@
 # Weather Forecast API
 
-FastAPI service that uses a trained LSTM to generate 24-hour temperature forecasts.
-Forecasts and their input context are stored in SQLite so they can be viewed later.
+FastAPI service that uses a trained LSTM to generate 24-hour temperature forecasts
+and exposes a separate LightGBM route to predict the next-hour weather condition
+(`Sunny`, `Cloudy`, or `Barish`). Forecasts and their input context are stored in
+SQLite so they can be viewed later.
 Redis optionally caches forecast responses for 30 minutes; SQLite remains the
 persistent history store.
 
@@ -14,7 +16,8 @@ From this directory, activate the project virtual environment and start the API:
 uvicorn main:app --reload
 ```
 
-The model files are read from `lstm_weather_models/`. SQLite uses
+The LSTM model files are read from `lstm_weather_models/`, and the classifier is
+loaded from `lbgm_weather_models/weather_condition_lgbm_v1.pkl`. SQLite uses
 `database/weather.db` by default. Set `WEATHER_DATABASE_PATH` to use another
 database file. Set `REDIS_URL` in `.env` to configure the optional cache.
 
@@ -52,11 +55,14 @@ redis-cli -h localhost -p 6379 ping
 
 ## API endpoints
 
-- `GET /health` — model and database startup status.
+- `GET /health` — both model and database startup status.
 - `GET /forecast?latitude=28.6139&longitude=77.2090` — fetch weather, forecast
   the next 24 hours, and save the result. `cache_status` reports `HIT` for
   Redis, `DB_HIT` for a recent SQLite result, or `MISS` for a fresh forecast.
   Redis cache hits do not create new SQLite rows.
+- `GET /predict?latitude=28.6139&longitude=77.2090` — use the shared Open-Meteo
+  data pipeline to classify the next-hour condition and return confidence and
+  probabilities for each class.
 - `GET /forecasts?limit=20&offset=0` — browse saved forecasts, newest first.
 - `GET /forecasts/{id}` — retrieve one saved forecast.
 
@@ -68,7 +74,7 @@ columns to the original `predictions` table without deleting existing rows.
 - `api/routes/` — HTTP endpoints.
 - `database/` — SQLite connection, schema initialization, and persistence queries.
 - `models/` — LSTM architecture.
-- `services/` — model artifact loading and inference.
+- `services/` — LSTM and LightGBM model artifact loading and inference.
 - `weather_api.py` — weather-provider request and feature preparation.
 - `main.py` — FastAPI application setup and lifecycle.
 - `tests/` — pytest coverage.

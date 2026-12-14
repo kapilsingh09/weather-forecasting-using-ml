@@ -11,9 +11,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.routes.forecasts import router as forecasts_router
 from api.routes.health import router as health_router
+from api.routes.weather_condition import router as weather_condition_router
 from database.connection import init_db
 from services.cache_service import initialize_redis, close_redis
 from services.model_service import load_model_bundle
+from services.weather_condition_service import load_weather_condition_bundle
 
 
 # Load project-local environment settings without overriding shell variables.
@@ -29,6 +31,7 @@ async def lifespan(app: FastAPI):
     await init_db()
     app.state.database_ready = True
     app.state.model_bundle = load_model_bundle()
+    app.state.weather_condition_bundle = load_weather_condition_bundle()
     app.state.redis = await initialize_redis(REDIS_URL)
     try:
         yield
@@ -38,7 +41,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Weather Forecast API",
-    description="24-hour LSTM weather forecast with SQLite history",
+    description="24-hour LSTM temperature forecasts and a next-hour LightGBM condition route",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -59,3 +62,4 @@ app.add_middleware(
 
 app.include_router(health_router)
 app.include_router(forecasts_router)
+app.include_router(weather_condition_router)

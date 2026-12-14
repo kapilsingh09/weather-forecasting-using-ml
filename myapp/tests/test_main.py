@@ -12,9 +12,11 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 import database.connection as database_connection
 import main
 from api.routes import forecasts as forecast_routes
+from api.routes import weather_condition as weather_condition_routes
 from models.weather_lstm import WeatherLSTM
 from services import cache_service, model_service
-from weather_api import FEATURE_COLS
+from services import weather_condition_service
+from weather_api import FEATURE_COLS, WEATHER_CONDITION_FEATURE_COLS
 
 
 class FakeRedis:
@@ -85,6 +87,9 @@ async def _fake_weather_bundle(latitude=28.6139, longitude=77.2090):
             "cloud_cover": 22.0,
             "wind_speed_10m": 8.5,
         },
+        "weather_condition_features": {
+            column: 0.0 for column in WEATHER_CONDITION_FEATURE_COLS
+        },
     }
     return sequence, [21.0] * 24, metadata
 
@@ -102,6 +107,24 @@ def _configure_app(monkeypatch, tmp_path, redis_client):
         forecast_routes,
         "predict_temperatures",
         lambda sequence, bundle: np.full(24, 23.5, dtype=np.float32),
+    )
+    monkeypatch.setattr(
+        weather_condition_routes,
+        "generate_weather_with_metadata",
+        _fake_weather_bundle,
+    )
+    monkeypatch.setattr(
+        weather_condition_routes,
+        "predict_weather_condition",
+        lambda input_data, bundle: {
+            "predicted_condition": "Sunny",
+            "confidence": 81.25,
+            "probabilities": {
+                "Barish": 0.05,
+                "Cloudy": 0.1375,
+                "Sunny": 0.8125,
+            },
+        },
     )
 
     initialized_urls = []
@@ -123,6 +146,7 @@ def test_model_artifacts_exist():
         model_service.MODEL_PATH,
     ):
         assert artifact_path.is_file(), f"Missing artifact: {artifact_path}"
+    assert weather_condition_service.ARTIFACT_PATH.is_file()
 
 
 def test_lstm_forward_shape():
@@ -202,6 +226,7 @@ def test_cache_miss_saves_once_then_hit_skips_weather_and_model(
     assert initialized_urls == [main.REDIS_URL]
     assert redis_client.closed is True
     assert health.json()["model_loaded"] is True
+    assert health.json()["weather_condition_model_loaded"] is True
     assert health.json()["database_ready"] is True
     assert miss.status_code == hit.status_code == 200
     assert miss.headers["access-control-allow-origin"] == "http://localhost:5173"
@@ -211,9 +236,12 @@ def test_cache_miss_saves_once_then_hit_skips_weather_and_model(
     assert miss_data["cache_status"] == "MISS"
     assert miss_data["prediction_id"] == miss_data["id"]
     assert miss_data["forecast"][0]["temperature"] == 23.5
+    assert miss_data["model"] == "LSTM"
+    assert "weather_classification" not in miss_data
     assert hit_data["cache_status"] == "HIT"
     assert hit_data["prediction_id"] is None
     assert hit_data["id"] == miss_data["id"]
+    assert "weather_classification" not in hit_data
     assert len(weather_calls) == len(model_calls) == 1
 
     key = cache_service.forecast_cache_key(29.21831, 79.51304)
@@ -327,6 +355,7 @@ def test_sqlite_recent_forecast_is_reported_as_database_hit(
     assert first.json()["cache_status"] == "MISS"
     assert second.json()["cache_status"] == "DB_HIT"
     assert second.json()["cache_source"] == "SQLite"
+    assert second.json()["model"] == "LSTM"
     assert second.json()["prediction_id"] == first.json()["prediction_id"]
     assert len(weather_calls) == len(model_calls) == 1
     assert health.json()["redis_available"] is True
@@ -388,4 +417,49 @@ def test_forecast_rejects_out_of_range_coordinates(
         response = client.get(
             f"/forecast?latitude={latitude}&longitude={longitude}"
         )
+    assert response.status_code == 422
+
+
+def test_predict_route_returns_next_hour_classifier_result(
+    monkeypatch,
+    tmp_path,
+):
+    """The dedicated route reuses weather inputs and returns classifier confidence."""
+    _configure_app(monkeypatch, tmp_path, FakeRedis())
+
+    with TestClient(main.app) as client:
+        response = client.get("/predict?latitude=28.6139&longitude=77.2090")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "latitude": 28.6139,
+        "longitude": 77.209,
+        "input_time_ist": "2026-12-14T23:00:00+05:30",
+        "forecast_time_ist": "2026-12-15T00:00:00+05:30",
+        "timezone": "Asia/Kolkata",
+        "predicted_condition": "Sunny",
+        "confidence_percent": 81.25,
+        "probabilities": {
+            "Barish": 0.05,
+            "Cloudy": 0.1375,
+            "Sunny": 0.8125,
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude"),
+    [("91", "0"), ("0", "181")],
+)
+def test_predict_route_rejects_out_of_range_coordinates(
+    monkeypatch,
+    tmp_path,
+    latitude,
+    longitude,
+):
+    _configure_app(monkeypatch, tmp_path, FakeRedis())
+
+    with TestClient(main.app) as client:
+        response = client.get(f"/predict?latitude={latitude}&longitude={longitude}")
+
     assert response.status_code == 422

@@ -8,6 +8,7 @@ import pandas as pd
 
 from weather_api import (
     FEATURE_COLS,
+    WEATHER_CONDITION_FEATURE_COLS,
     generate_random_weather,
     generate_weather_with_metadata,
 )
@@ -29,9 +30,14 @@ class FakeResponse:
                 "relative_humidity_2m": [60 + index % 10 for index in range(len(timestamps))],
                 "dew_point_2m": [value - 4 for value in temperature],
                 "precipitation": [0.0] * len(timestamps),
+                "rain": [0.0] * len(timestamps),
                 "pressure_msl": [1012.0] * len(timestamps),
                 "cloud_cover": [30] * len(timestamps),
                 "wind_speed_10m": [10.0] * len(timestamps),
+                "wind_direction_10m": [180.0] * len(timestamps),
+                "wind_gusts_10m": [14.0] * len(timestamps),
+                "shortwave_radiation": [0.0] * len(timestamps),
+                "sunshine_duration": [0.0] * len(timestamps),
             },
         }
 
@@ -105,3 +111,9 @@ def test_generate_weather_with_metadata_includes_timestamps_and_conditions(monke
     assert "relative_humidity_2m" in metadata["current_conditions"]
     assert "pressure_msl" in metadata["current_conditions"]
     assert "wind_speed_10m" in metadata["current_conditions"]
+    condition_features = metadata["weather_condition_features"]
+    assert list(condition_features) == WEATHER_CONDITION_FEATURE_COLS
+    assert condition_features["temperature_2m_lag1"] == 22.5
+    assert condition_features["rain_last_24h"] == 0.0
+    assert math.isclose(condition_features["wind_sin"], 0.0, abs_tol=1e-12)
+    assert math.isclose(condition_features["wind_cos"], -1.0, abs_tol=1e-12)
