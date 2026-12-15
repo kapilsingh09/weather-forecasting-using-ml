@@ -7,10 +7,12 @@ import {
   formatTemp,
   formatUtcOffset,
 } from '../lib/formatters'
+import { WeatherConditionPrediction } from './WeatherConditionPrediction'
 
 export function StationCard({
   station,
   payload,
+  conditionPrediction,
   isFocused,
   onToggleFocus,
   loading,
@@ -192,6 +194,8 @@ export function StationCard({
           )
         })}
       </div>
+
+      <WeatherConditionPrediction predictionState={conditionPrediction} />
     </article>
   )
 }

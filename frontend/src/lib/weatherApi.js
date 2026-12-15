@@ -88,6 +88,14 @@ export async function fetchStationForecast(station, signal) {
   return fetchJson(`/forecast?${params.toString()}`, signal)
 }
 
+export async function fetchStationConditionPrediction(station, signal) {
+  const params = new URLSearchParams({
+    latitude: String(station.latitude),
+    longitude: String(station.longitude),
+  })
+  return fetchJson(`/predict?${params.toString()}`, signal)
+}
+
 export async function fetchAllStationData(signal) {
   const health = await fetchHealth(signal)
 

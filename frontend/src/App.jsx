@@ -8,6 +8,7 @@ import {
   ApiRequestError,
   fetchAllStationData,
   fetchHealth,
+  fetchStationConditionPrediction,
   STATIONS,
 } from './lib/weatherApi'
 import { buildTimeline, formatLocalDateTime } from './lib/formatters'
@@ -51,6 +52,10 @@ function StationGlyph() {
 export default function App() {
   const [health, setHealth] = useState(null)
   const [forecasts, setForecasts] = useState({ delhi: null, haldwani: null })
+  const [conditionPredictions, setConditionPredictions] = useState({
+    delhi: { status: 'loading' },
+    haldwani: { status: 'loading' },
+  })
   const [loading, setLoading] = useState(true)
   const [errorInfo, setErrorInfo] = useState(null)
   const [lastCheckedAt, setLastCheckedAt] = useState(null)
@@ -74,12 +79,42 @@ export default function App() {
       const result = await fetchAllStationData(controller.signal)
       setHealth(result.health)
       setForecasts(result.byStation)
+      setConditionPredictions(
+        Object.fromEntries(
+          STATIONS.map((station) => [station.id, { status: 'loading' }]),
+        ),
+      )
       setErrorInfo(null)
       const now = new Date()
       setLastCheckedAt(now)
       setLastFetchedAt(now)
       setSecondsUntilRetry(RETRY_INTERVAL_SECONDS)
       setActiveIndex(24)
+
+      const predictionResults = await Promise.all(
+        STATIONS.map(async (station) => {
+          try {
+            const data = await fetchStationConditionPrediction(
+              station,
+              controller.signal,
+            )
+            return [station.id, { status: 'ready', data }]
+          } catch (err) {
+            if (err?.name === 'AbortError') throw err
+            return [
+              station.id,
+              {
+                status: 'error',
+                error:
+                  err instanceof Error
+                    ? err.message
+                    : 'Could not load the weather classifier prediction.',
+              },
+            ]
+          }
+        }),
+      )
+      setConditionPredictions(Object.fromEntries(predictionResults))
     } catch (err) {
       if (err?.name === 'AbortError') return
       setLastCheckedAt(new Date())
@@ -300,6 +335,7 @@ export default function App() {
                   key={station.id}
                   station={station}
                   payload={forecasts[station.id]}
+                  conditionPrediction={conditionPredictions[station.id]}
                   isFocused={viewMode === station.id}
                   onToggleFocus={handleToggleStationFocus}
                   loading={loading}
