@@ -10,6 +10,7 @@ from weather_api import generate_weather_with_metadata
 
 
 router = APIRouter()
+DISPLAY_CONDITION_LABELS = {"Barish": "Rainy"}
 
 
 @router.get("/predict")
@@ -46,7 +47,13 @@ async def predict_condition(
         "input_time_ist": metadata["origin_time"],
         "forecast_time_ist": metadata["forecast_timestamps"][0],
         "timezone": metadata["timezone"],
-        "predicted_condition": result["predicted_condition"],
+        "predicted_condition": DISPLAY_CONDITION_LABELS.get(
+            result["predicted_condition"],
+            result["predicted_condition"],
+        ),
         "confidence_percent": result["confidence"],
-        "probabilities": result["probabilities"],
+        "probabilities": {
+            DISPLAY_CONDITION_LABELS.get(label, label): probability
+            for label, probability in result["probabilities"].items()
+        },
     }

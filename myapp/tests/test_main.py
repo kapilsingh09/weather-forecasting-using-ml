@@ -117,12 +117,12 @@ def _configure_app(monkeypatch, tmp_path, redis_client):
         weather_condition_routes,
         "predict_weather_condition",
         lambda input_data, bundle: {
-            "predicted_condition": "Sunny",
+            "predicted_condition": "Barish",
             "confidence": 81.25,
             "probabilities": {
-                "Barish": 0.05,
+                "Barish": 0.8125,
                 "Cloudy": 0.1375,
-                "Sunny": 0.8125,
+                "Sunny": 0.05,
             },
         },
     )
@@ -437,12 +437,12 @@ def test_predict_route_returns_next_hour_classifier_result(
         "input_time_ist": "2026-12-14T23:00:00+05:30",
         "forecast_time_ist": "2026-12-15T00:00:00+05:30",
         "timezone": "Asia/Kolkata",
-        "predicted_condition": "Sunny",
+        "predicted_condition": "Rainy",
         "confidence_percent": 81.25,
         "probabilities": {
-            "Barish": 0.05,
+            "Rainy": 0.8125,
             "Cloudy": 0.1375,
-            "Sunny": 0.8125,
+            "Sunny": 0.05,
         },
     }
 
