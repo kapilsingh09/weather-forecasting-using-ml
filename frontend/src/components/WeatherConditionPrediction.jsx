@@ -38,7 +38,7 @@ export function WeatherConditionPrediction({ predictionState }) {
 
       {status === 'loading' ? (
         <p className="mt-3 text-[13px] text-[var(--text-muted)]">
-          Getting classifier prediction…
+          Getting classifier prediction...
         </p>
       ) : status === 'error' ? (
         <p role="status" className="mt-3 text-[13px] text-[var(--status-error)]">
@@ -60,7 +60,10 @@ export function WeatherConditionPrediction({ predictionState }) {
               {probabilities.map(([label, probability]) => {
                 const percent = Math.max(0, Math.min(100, probability * 100))
                 return (
-                  <div key={label} className="grid grid-cols-[72px_1fr_42px] items-center gap-2">
+                  <div
+                    key={label}
+                    className="grid grid-cols-[72px_1fr_42px] items-center gap-2"
+                  >
                     <span className="truncate text-[11px] text-[var(--text-muted)]">
                       {label}
                     </span>

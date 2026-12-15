@@ -222,6 +222,7 @@ def test_cache_miss_saves_once_then_hit_skips_weather_and_model(
         hit = client.get("/forecast?latitude=29.21831&longitude=79.51304")
         health = client.get("/health")
         history = client.get("/forecasts")
+        detail = client.get(f"/forecasts/{miss.json()['id']}")
 
     assert initialized_urls == [main.REDIS_URL]
     assert redis_client.closed is True
@@ -235,14 +236,17 @@ def test_cache_miss_saves_once_then_hit_skips_weather_and_model(
     hit_data = hit.json()
     assert miss_data["cache_status"] == "MISS"
     assert miss_data["prediction_id"] == miss_data["id"]
-    assert miss_data["forecast"][0]["temperature"] == 23.5
+    assert miss_data["forecast"][0]["temperature"] == 22.5
     assert miss_data["model"] == "LSTM"
     assert "weather_classification" not in miss_data
     assert hit_data["cache_status"] == "HIT"
+    assert hit_data["forecast"][0]["temperature"] == 22.5
     assert hit_data["prediction_id"] is None
     assert hit_data["id"] == miss_data["id"]
     assert "weather_classification" not in hit_data
     assert len(weather_calls) == len(model_calls) == 1
+    assert history.json()["items"][0]["forecast"][0]["temperature"] == 22.5
+    assert detail.json()["forecast"][0]["temperature"] == 22.5
 
     key = cache_service.forecast_cache_key(29.21831, 79.51304)
     assert redis_client.expirations[key] == 1800
@@ -354,6 +358,8 @@ def test_sqlite_recent_forecast_is_reported_as_database_hit(
     assert first.status_code == second.status_code == 200
     assert first.json()["cache_status"] == "MISS"
     assert second.json()["cache_status"] == "DB_HIT"
+    assert first.json()["forecast"][0]["temperature"] == 22.5
+    assert second.json()["forecast"][0]["temperature"] == 22.5
     assert second.json()["cache_source"] == "SQLite"
     assert second.json()["model"] == "LSTM"
     assert second.json()["prediction_id"] == first.json()["prediction_id"]

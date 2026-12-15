@@ -7,10 +7,10 @@
 :root {
   /* 60% — Atmospheric dark slate background tuned so frosted glass stays visible */
   --bg-page: #1e14207e;
-  --bg-glow-left: rgba(125, 211, 252, 0.24);
-  --bg-glow-right: rgba(186, 229, 253, 0.101);
-  --bg-glow-bottom: rgba(56, 189, 248, 0.14);
-  --bg-horizon-band: rgba(125, 211, 252, 0.09);
+  --bg-glow-left: rgba(190, 169, 181, 0.13);
+  --bg-glow-right: rgba(174, 164, 183, 0.07);
+  --bg-glow-bottom: rgba(151, 132, 157, 0.07);
+  --bg-horizon-band: rgba(182, 166, 185, 0.035);
 
   /* 30% — Frosted glass boxes, subtle smoked insets, and #f5f5f7 typography */
   --glass-bg: linear-gradient(
@@ -18,7 +18,7 @@
     rgba(245, 245, 247, 0.09) 0%,
     rgba(245, 245, 247, 0.035) 100%
   );
-  --glass-blur: blur(24px) saturate(150%);
+  --glass-blur: blur(30px) saturate(150%);
   --glass-border: rgba(245, 245, 247, 0.16);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.2);
   --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);

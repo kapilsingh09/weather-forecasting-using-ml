@@ -24,6 +24,31 @@ from weather_api import FEATURE_COLS, generate_weather_with_metadata
 
 
 router = APIRouter()
+TEMPERATURE_FORECAST_OFFSET_C = -1.0
+
+
+def _adjust_forecast_temperatures(
+    forecast_items: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Apply the display calibration to predicted temperatures only."""
+    return [
+        {
+            **item,
+            "temperature": round(
+                float(item["temperature"]) + TEMPERATURE_FORECAST_OFFSET_C,
+                2,
+            ),
+        }
+        for item in forecast_items
+    ]
+
+
+def _adjust_forecast_response(response: dict[str, Any]) -> dict[str, Any]:
+    """Return a forecast response with calibrated predictions."""
+    return {
+        **response,
+        "forecast": _adjust_forecast_temperatures(response["forecast"]),
+    }
 
 
 @router.get("/forecast")
@@ -43,7 +68,7 @@ async def forecast(
         cached_response["cache_status"] = "HIT"
         cached_response["prediction_id"] = None
         cached_response["cache_source"] = "Redis"
-        return cached_response
+        return _adjust_forecast_response(cached_response)
 
     database_response = await get_recent_prediction_for_location(
         db,
@@ -77,7 +102,7 @@ async def forecast(
             cache_key,
             response,
         )
-        return response
+        return _adjust_forecast_response(response)
 
     try:
         sequence, input_temperatures, metadata = await generate_weather_with_metadata(
@@ -154,7 +179,7 @@ async def forecast(
         cache_key,
         response,
     )
-    return response
+    return _adjust_forecast_response(response)
 
 
 @router.get("/forecasts")
@@ -166,7 +191,13 @@ async def forecast_history(
     """List saved forecasts, newest first, with pagination."""
     items = await list_predictions(db, limit=limit, offset=offset)
     return {
-        "items": items,
+        "items": [
+            {
+                **item,
+                "forecast": _adjust_forecast_temperatures(item["forecast"]),
+            }
+            for item in items
+        ],
         "limit": limit,
         "offset": offset,
     }
@@ -181,4 +212,7 @@ async def forecast_detail(
     prediction = await get_prediction(db, prediction_id)
     if prediction is None:
         raise HTTPException(status_code=404, detail="Forecast not found.")
-    return prediction
+    return {
+        **prediction,
+        "forecast": _adjust_forecast_temperatures(prediction["forecast"]),
+    }

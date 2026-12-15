@@ -128,6 +128,9 @@ and timezone metadata, current conditions, 24 input temperatures, and a
 The actual `forecast` array contains 24 items. `cache_status` is `MISS` for a
 new forecast, `HIT` when Redis serves a cached response, or `DB_HIT` when a
 recent SQLite forecast is reused. Redis hits do not create another SQLite row.
+The API subtracts `1°C` from each LSTM-predicted forecast temperature before
+returning it. This adjustment applies to forecast responses and forecast history;
+observed/current temperatures are unchanged.
 
 ### `GET /predict?latitude=28.6139&longitude=77.2090` — next-hour condition
 
@@ -154,6 +157,11 @@ The response label `Barish` from the model is presented as `Rainy`.
 
 This route is separate from `/forecast`; it does not change the LSTM temperature
 forecast response.
+
+The frontend calls this endpoint once for each station and displays the
+predicted condition, confidence, class probabilities, and forecast time in that
+station's card. A classifier request error is shown separately from the
+temperature forecast.
 
 ### `GET /forecasts?limit=20&offset=0` — forecast history
 

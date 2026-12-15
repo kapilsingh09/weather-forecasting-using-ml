@@ -75,15 +75,15 @@ export default function App() {
     activeRequestRef.current = controller
 
     setLoading(true)
+    setConditionPredictions(
+      Object.fromEntries(
+        STATIONS.map((station) => [station.id, { status: 'loading' }]),
+      ),
+    )
     try {
       const result = await fetchAllStationData(controller.signal)
       setHealth(result.health)
       setForecasts(result.byStation)
-      setConditionPredictions(
-        Object.fromEntries(
-          STATIONS.map((station) => [station.id, { status: 'loading' }]),
-        ),
-      )
       setErrorInfo(null)
       const now = new Date()
       setLastCheckedAt(now)
